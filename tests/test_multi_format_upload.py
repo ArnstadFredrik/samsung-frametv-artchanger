@@ -28,7 +28,7 @@ class _OfflineTVClient:
             available_items={},
             active_id=None,
             artmode=True,
-            error=error="offline (test stub)",
+            error="offline (test stub)",
         )
 
 

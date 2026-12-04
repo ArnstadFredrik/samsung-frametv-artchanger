@@ -119,7 +119,7 @@ class GalleryServiceSyncTests(unittest.TestCase):
             available_items={"cid-001": {"content_id": "cid-001", "title": "TV art 1"}},
             active_id="cid-001",
             artmode=True,
-            error=error=None,
+            error=None,
         )
         service, store = self._make_service(FakeTVClient(snapshot, self._sample_image()))
 
@@ -144,7 +144,7 @@ class GalleryServiceSyncTests(unittest.TestCase):
             available_items={},
             active_id=None,
             artmode=True,
-            error=error=None,
+            error=None,
         )
         tv_client = FakeTVClient(snapshot, self._sample_image())
         service, store = self._make_service(tv_client)
@@ -198,7 +198,7 @@ class GalleryServiceSyncTests(unittest.TestCase):
             available_items={},
             active_id=None,
             artmode=True,
-            error=error=None,
+            error=None,
         )
         tv_client = FakeTVClient(snapshot, self._sample_image(), delay_seconds=0.2)
         service, store = self._make_service(tv_client)
@@ -257,7 +257,7 @@ class GalleryServiceSyncTests(unittest.TestCase):
             available_items={},
             active_id=None,
             artmode=True,
-            error=error=None,
+            error=None,
         )
         tv_client = FakeTVClient(snapshot, self._sample_image(), delay_seconds=0.2)
         service, store = self._make_service(tv_client)
@@ -308,7 +308,7 @@ class GalleryServiceSyncTests(unittest.TestCase):
             available_items={},
             active_id=None,
             artmode=True,
-            error=error=None,
+            error=None,
         )
         service, _ = self._make_service(FakeTVClient(snapshot, self._sample_image()))
 
@@ -324,7 +324,7 @@ class GalleryServiceSyncTests(unittest.TestCase):
             available_items={"cid-legacy": {"content_id": "cid-legacy", "title": "Legacy mapped art"}},
             active_id=None,
             artmode=True,
-            error=error=None,
+            error=None,
         )
         service, store = self._make_service(FakeTVClientActivation(snapshot))
 

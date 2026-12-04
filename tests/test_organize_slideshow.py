@@ -29,7 +29,7 @@ class _FakeTVClient:
             available_items={},
             active_id=self.select_calls[-1][1] if self.select_calls else None,
             artmode=True,
-            error=error=None,
+            error=None,
         )
 
     def upload(self, tv_ip: str, image_bytes: bytes, file_type: str = "JPEG") -> str:
@@ -333,7 +333,7 @@ async def test_slideshow_includes_tv_discovered_assets(fake_tv, mock_entry, hass
         available_items={"MY_F0009": {"content_id": "MY_F0009", "title": "TV art"}},
         active_id=None,
         artmode=True,
-        error=error=None,
+        error=None,
     )
     service.runtime.clear_snapshot_cache()
 

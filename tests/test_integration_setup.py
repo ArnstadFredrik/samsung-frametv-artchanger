@@ -38,7 +38,7 @@ class _OfflineTVClient:
             available_items={},
             active_id=None,
             artmode=True,
-            error=error="offline (test stub)",
+            error="offline (test stub)",
         )
 
     def upload(self, tv_ip: str, image_bytes: bytes, file_type: str = "JPEG") -> str:
