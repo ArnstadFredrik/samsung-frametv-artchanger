@@ -157,6 +157,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.services.async_register(DOMAIN, SERVICE_REFRESH, handle_refresh, schema=REFRESH_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_ACTIVATE, handle_activate, schema=ACTIVATE_SCHEMA)
 
+    # Expose the per-TV status sensor (off / on / art / unknown).
+    await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+
     _LOGGER.info("Samsung Frame TV Art Changer set up (TVs: %s)", ", ".join(tv_ips) or "none")
     return True
 
@@ -167,6 +170,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     stored = hass.data.get(DOMAIN, {}).get(entry.entry_id)
     if isinstance(stored, dict):
         service = stored.get("service")
+
+    await hass.config_entries.async_unload_platforms(entry, ["sensor"])
+
     hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
 
     if hass.data.get(DOMAIN, {}).get("panel_registered") == entry.entry_id:

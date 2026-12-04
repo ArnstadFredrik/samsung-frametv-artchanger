@@ -15,6 +15,7 @@ class TVSnapshot:
     available_ids: Set[str]
     available_items: Dict[str, Dict[str, Any]]
     active_id: Optional[str]
+    artmode: Optional[bool] = None
     error: Optional[str] = None
 
 
@@ -57,6 +58,17 @@ class TVClient:
 
         return None
 
+    def _current_artmode(self, art: Any) -> Optional[bool]:
+        """True/False whether art mode is active right now; None if unknown.
+
+        ``get_artmode`` asks the TV directly (GET_ARTMODE_STATUS). Best-effort:
+        a flaky status reply must never invalidate an otherwise good snapshot.
+        """
+        try:
+            return bool(art.get_artmode())
+        except Exception:  # noqa: BLE001
+            return None
+
     def snapshot(self, tv_ip: str) -> TVSnapshot:
         try:
             tv = self._tv(tv_ip)
@@ -69,8 +81,10 @@ class TVClient:
                     available_ids=set(),
                     available_items={},
                     active_id=None,
+                    artmode=None,
                 )
 
+            artmode = self._current_artmode(art)
             raw_items = art.available()
             items: List[Dict[str, Any]] = raw_items if isinstance(raw_items, list) else []
             available_ids: Set[str] = set()
@@ -94,6 +108,7 @@ class TVClient:
                 available_ids=available_ids,
                 available_items=available_items,
                 active_id=active_id,
+                artmode=artmode,
             )
         except Exception as exc:  # pragma: no cover - integration behavior
             error_text = str(exc)
@@ -108,6 +123,7 @@ class TVClient:
                 available_ids=set(),
                 available_items={},
                 active_id=None,
+                artmode=None,
                 error=error_text,
             )
 

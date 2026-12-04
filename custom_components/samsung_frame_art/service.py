@@ -33,6 +33,27 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def tv_state_of(snapshot: Any) -> str:
+    """Map a TVSnapshot to ``off`` / ``art`` / ``on`` / ``unknown``.
+
+    ``off``      – TV did not answer (powered off or unreachable)
+    ``art``      – reachable, Frame-capable and art mode is active on screen
+    ``on``       – reachable and NOT in art mode (normal TV content)
+    ``unknown``  – reachable but the art-mode flag could not be read
+    """
+    online = bool(getattr(snapshot, "online", False))
+    supported = bool(getattr(snapshot, "supported", False))
+    if not online:
+        return "off"
+    if not supported:
+        # Non-Frame TV: on and showing regular content as far as we can tell.
+        return "on"
+    artmode = getattr(snapshot, "artmode", None)
+    if artmode is None:
+        return "unknown"
+    return "art" if artmode else "on"
+
+
 @dataclass
 class UploadResult:
     asset: Dict[str, Any]
@@ -88,6 +109,7 @@ class GalleryService:
                 )
             ),
             list_assets=lambda tag=None, folder=None: self.list_slideshow_assets(tag=tag, folder=folder),
+            state_check=lambda tv_ips=None, force=False: self.tv_status(tv_ips=tv_ips, force=force),
         )
 
     def stop(self) -> None:
@@ -194,6 +216,33 @@ class GalleryService:
                 self.runtime.snapshot_ttl_seconds = ttl
             except (TypeError, ValueError):
                 pass
+
+    def tv_status(self, tv_ips: Optional[List[str]] = None, force: bool = False) -> Dict[str, Any]:
+        """Current per-TV state for HA entities, automations and the slideshow.
+
+        ``state`` is one of ``off`` (no answer), ``art`` (art mode active on
+        screen), ``on`` (TV reachable, normal TV content) or ``unknown``
+        (reachable but the art-mode flag could not be read).
+        """
+        self._sync_runtime_settings_from_disk()
+        ips = [str(ip) for ip in (tv_ips or self.settings.tv_ips)]
+        result: Dict[str, Any] = {}
+        for ip in ips:
+            try:
+                snapshot, _ = self.runtime.get_or_fetch_snapshot(
+                    ip, self.tv_client.snapshot, force=force
+                )
+            except Exception as exc:  # noqa: BLE001 - a broken TV is "off"
+                result[ip] = {"state": "off", "error": str(exc)[:200]}
+                continue
+            result[ip] = {
+                "state": tv_state_of(snapshot),
+                "artmode": snapshot.artmode if snapshot.supported else None,
+                "active_content_id": snapshot.active_id,
+                "supported": snapshot.supported,
+                "error": snapshot.error,
+            }
+        return {"tvs": result}
 
     def discover_supported_tvs(self, subnet: Optional[str] = None) -> Dict[str, Any]:
         self._sync_runtime_settings_from_disk()
@@ -495,6 +544,7 @@ class GalleryService:
                 tv_status[tv_ip] = {
                     "online": snapshot.online,
                     "supported": snapshot.supported,
+                    "artmode": snapshot.artmode,
                     "active_content_id": snapshot.active_id,
                     "error": snapshot.error,
                     "cached": from_cache,
