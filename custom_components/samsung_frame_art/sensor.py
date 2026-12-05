@@ -3,19 +3,28 @@
 Exposes one sensor per configured TV with state ``off`` / ``on`` / ``art`` /
 ``unknown`` so automations and dashboards can react to whether the Frame is
 currently showing artwork. Attributes carry the raw snapshot details.
+
+The sensor self-schedules every 10 s with a **forced fresh** TV check
+(bypassing the snapshot cache) so the state never lags behind the screen by
+more than ~10 s. HA's default 30 s entity polling would be too slow for
+art-mode automations, and a cached value can be up to ``snapshot_ttl`` old.
 """
 
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from typing import Any, Dict, Optional
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_track_time_interval
 
 from .const import DOMAIN
+
+_SENSOR_REFRESH_INTERVAL = timedelta(seconds=10)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,10 +72,21 @@ class FrameTVStatusSensor(SensorEntity):
     def extra_state_attributes(self) -> Dict[str, Any]:
         return dict(self._attrs)
 
+    async def async_added_to_hass(self) -> None:
+        """Self-schedule frequent forced-fresh updates (art-mode matters)."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_track_time_interval(self.hass, self._timed_refresh, _SENSOR_REFRESH_INTERVAL)
+        )
+
+    async def _timed_refresh(self, now: Any) -> None:
+        await self.async_update()
+        self.async_write_ha_state()
+
     async def async_update(self) -> None:
         try:
             result = await self.hass.async_add_executor_job(
-                lambda: self._service.tv_status(tv_ips=[self._tv_ip])
+                lambda: self._service.tv_status(tv_ips=[self._tv_ip], force=True)
             )
         except Exception as exc:  # noqa: BLE001 - keep the entity alive
             _LOGGER.warning("Frame TV status update failed for %s: %s", self._tv_ip, exc)

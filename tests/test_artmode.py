@@ -150,3 +150,34 @@ def test_multi_tv_requires_all_in_art_mode():
     manager._show_next(force_state=True)
     assert calls == []
     assert manager.status()["last_skip_state"] == "on"
+
+
+def test_tv_leaving_art_mode_at_switch_is_soft_skip():
+    """When the TV leaves art mode between pre-check and the switch moment,
+    activate_asset must refuse the switch (TV_NOT_ART_MODE) and the slideshow
+    must treat it as a skip — never yank the TV back into art mode while the
+    user is watching."""
+    calls = []
+
+    def activate(asset_id, **kwargs):
+        calls.append((asset_id, kwargs))
+        return {"results": {"ip": {"ok": False, "code": "TV_NOT_ART_MODE", "retryable": True}}}
+
+    manager = SlideshowManager(
+        activate=activate,
+        list_assets=lambda tag=None, folder=None: ["a1"],
+        state_check=lambda tv_ips=None, force=False: {"tvs": {"ip": {"state": "art"}}},
+    )
+    manager._config = {"tv_ips": ["ip"], "shuffle": False, "interval_seconds": 600}
+    manager._order = ["a1"]
+
+    manager._show_next(force_state=True)
+
+    # The activation itself was asked to require art mode:
+    assert calls and calls[0][1].get("require_art_mode") is True
+    # …and the failure became a soft skip, not a failure:
+    status = manager.status()
+    assert status["skipped_count"] == 1
+    assert status["last_skip_state"] == "not_art"
+    assert status["consecutive_failures"] == 0
+    assert not manager._stop_event.is_set()

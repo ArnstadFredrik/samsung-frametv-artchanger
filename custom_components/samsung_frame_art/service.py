@@ -99,13 +99,14 @@ class GalleryService:
         self._tv_thumb_worker.start()
 
         self.slideshow = SlideshowManager(
-            activate=lambda asset_id, tv_ips=None, ensure_upload=True, activate=True, trigger_refresh=True: (
+            activate=lambda asset_id, tv_ips=None, ensure_upload=True, activate=True, trigger_refresh=True, require_art_mode=False: (
                 self.activate_asset(
                     asset_id,
                     tv_ips=tv_ips,
                     ensure_upload=ensure_upload,
                     activate=activate,
                     trigger_refresh=trigger_refresh,
+                    require_art_mode=require_art_mode,
                 )
             ),
             list_assets=lambda tag=None, folder=None: self.list_slideshow_assets(tag=tag, folder=folder),
@@ -911,6 +912,7 @@ class GalleryService:
         ensure_upload: bool = True,
         activate: bool = True,
         trigger_refresh: bool = True,
+        require_art_mode: bool = False,
     ) -> Dict[str, Any]:
         selected_tvs = self.resolve_tv_ips(tv_ips)
         state = self.store.load()
@@ -942,6 +944,21 @@ class GalleryService:
                         content_id = self.tv_client.upload(tv_ip, payload, file_type="JPEG")
                         entry["content_id"] = content_id
                         self.runtime.clear_snapshot_cache(tv_ip)
+
+                if require_art_mode and activate and content_id:
+                    # Final fresh gate at the actual switch moment: uploads can
+                    # take seconds, and the user may have left art mode in that
+                    # window. select_image(show=True) would yank the TV back
+                    # into art mode in front of the viewer.
+                    fresh, _ = self.runtime.get_or_fetch_snapshot(
+                        tv_ip, self.tv_client.snapshot, force=True
+                    )
+                    if not fresh.online:
+                        raise OperationError("TV went offline before switch", code="TV_OFFLINE", status=503, retryable=True)
+                    if not fresh.supported or fresh.artmode is not True:
+                        raise OperationError(
+                            "TV left art mode before switch", code="TV_NOT_ART_MODE", status=409, retryable=True
+                        )
 
                 if activate and content_id:
                     self.tv_client.select_image(tv_ip, content_id)

@@ -273,7 +273,21 @@ class SlideshowManager:
                 ensure_upload=True,
                 activate=True,
                 trigger_refresh=False,
+                require_art_mode=True,
             )
+            not_art = [
+                entry for entry in result.get("results", {}).values()
+                if entry.get("code") == "TV_NOT_ART_MODE"
+            ]
+            if not_art:
+                # The TV left art mode between the pre-check and the switch
+                # (or right at the switch moment). Treat it as a skip, not a
+                # failure: keep the slideshow alive without hammering it.
+                with self._lock:
+                    self._skipped_count += 1
+                    self._last_skip_state = "not_art"
+                _LOGGER.info("Slideshow switch skipped: TV left art mode at switch moment")
+                return
             all_ok = bool(result.get("results")) and all(
                 entry.get("ok") for entry in result.get("results", {}).values()
             )
